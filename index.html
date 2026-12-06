@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>生日提醒</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="生日提醒">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#d9534f">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#2b2622;--mute:#8a8178;--line:#ece5da;--acc:#d9534f;--acc2:#f8dedb;--ok:#3a8f6b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1917;--card:#292524;--ink:#f3eee8;--mute:#a39a90;--line:#3a3532;--acc:#ef7b73;--acc2:#4a2f2d;--ok:#6cc59f}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 0}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{max-width:520px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:4px 0 14px;display:flex;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.row:last-child{border-bottom:0}
+.av{width:42px;height:42px;border-radius:50%;background:var(--acc2);color:var(--acc);display:grid;place-items:center;font-weight:700;flex:none}
+.grow{flex:1;min-width:0}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:13px;color:var(--mute)}
+.badge{font-size:13px;font-weight:600;color:var(--acc);white-space:nowrap;text-align:right}
+.badge.today{background:var(--acc);color:#fff;padding:3px 10px;border-radius:99px}
+.empty{padding:36px 20px;text-align:center;color:var(--mute)}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs button{flex:1;background:none;border:0;padding:6px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button span{font-size:20px;line-height:1}
+.tabs button.on{color:var(--acc);font-weight:600}
+.fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:30px;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:6}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.calhead b{font-size:18px}
+.nav{display:flex;gap:6px}
+.nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);padding:6px}
+.wk{font-size:12px;color:var(--mute);text-align:center;padding:6px 0}
+.cell{aspect-ratio:1/1.08;border:0;background:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;padding:0}
+.cell .n{font-size:16px;font-weight:600}
+.cell .l{font-size:10px;color:var(--mute)}
+.cell.out{opacity:.38}
+.cell.today .n{color:var(--acc)}
+.cell.sel{background:var(--acc2)}
+.cell .dot{position:absolute;top:5px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.sec{font-size:13px;color:var(--mute);margin:16px 4px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:7px 14px;font-size:14px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;padding:13px;font-weight:600;font-size:16px}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--acc);border:1px solid var(--acc)}
+.pad{padding:14px}
+.note{font-size:13px;color:var(--mute);line-height:1.6}
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#mask.show{display:flex}
+#sheet{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+#sheet h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 5px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--bg);padding:10px}
+.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prev{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--acc2);font-size:14px;min-height:42px}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;display:none;z-index:30;max-width:90%}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs"></nav>
+<button class="fab" id="fab" aria-label="添加生日">+</button>
+<div id="mask"><div id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+(function(){
+"use strict";
+var LM=['正','二','三','四','五','六','七','八','九','十','冬','腊'];
+var LDN=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+var WK=['日','一','二','三','四','五','六'];
+var S={people:[],remind:[0,1],ts:0};
+var ui={tab:'list',y:0,m:0,sel:null};
+var pad=function(n){return (n<10?'0':'')+n;};
+var key=function(y,m,d){return y+'-'+pad(m)+'-'+pad(d);};
+var utc=function(y,m,d){return new Date(Date.UTC(y,m-1,d,12));};
+var isLeap=function(y){return (y%4===0&&y%100!==0)||y%400===0;};
+var now=new Date();
+var TY=now.getFullYear(),TM=now.getMonth()+1,TD=now.getDate();
+var TODAY=key(TY,TM,TD);
+ui.y=TY;ui.m=TM;ui.sel=TODAY;
+
+function $(id){return document.getElementById(id);}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function toast(t){var x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){x.style.display='none';},2600);}
+
+/* ---------- 农历（使用浏览器内置 Intl 中国历） ---------- */
+var fmt=null,lunarOK=true;
+try{fmt=new Intl.DateTimeFormat('en-u-ca-chinese',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});}catch(e){lunarOK=false;}
+function lunarOf(y,m,d){
+  if(!lunarOK)return null;
+  var parts=fmt.formatToParts(utc(y,m,d)),lm=0,ld=0,leap=false,ly=0;
+  for(var i=0;i<parts.length;i++){var p=parts[i];
+    if(p.type==='month'){leap=/bis|闰|leap/i.test(p.value);lm=parseInt(p.value,10);}
+    else if(p.type==='day')ld=parseInt(p.value,10);
+    else if(p.type==='relatedYear')ly=parseInt(p.value,10);}
+  if(!lm||!ld){lunarOK=false;return null;}
+  return {m:lm,d:ld,leap:leap,y:ly};
+}
+function lunarText(l){return l?(l.leap?'闰':'')+LM[l.m-1]+'月'+LDN[l.d-1]:'';}
+var tableCache={};
+function yearTable(Y){
+  if(tableCache[Y])return tableCache[Y];
+  var arr=[],dt=Date.UTC(Y,0,1,12),end=Date.UTC(Y+1,0,1,12);
+  for(;dt<end;dt+=86400000){var o=new Date(dt);arr.push({m:o.getUTCMonth()+1,d:o.getUTCDate(),l:lunarOf(Y,o.getUTCMonth()+1,o.getUTCDate())});}
+  tableCache[Y]=arr;return arr;
+}
+function lunarToSolar(Y,lm,ld){
+  var t=yearTable(Y),out=[];
+  for(var i=0;i<t.length;i++){var l=t[i].l;if(!l||l.leap||l.m!==lm)continue;
+    if(l.d===ld){out.push(key(Y,t[i].m,t[i].d));}
+    else if(ld===30&&l.d===29){var nx=t[i+1]?t[i+1].l:lunarOf(Y+1,1,1);
+      if(nx&&(nx.m!==lm||nx.leap))out.push(key(Y,t[i].m,t[i].d));}}
+  return out;
+}
+function occurrences(p,Y){
+  if(p.cal==='s'){var d=p.d;if(p.m===2&&d===29&&!isLeap(Y))d=28;return [key(Y,p.m,d)];}
+  return lunarToSolar(Y,p.m,p.d);
+}
+function nextOcc(p){
+  for(var Y=TY;Y<=TY+2;Y++){var o=occurrences(p,Y).sort();for(var i=0;i<o.length;i++)if(o[i]>=TODAY)return o[i];}
+  return null;
+}
+function parseKey(k){var a=k.split('-');return {y:+a[0],m:+a[1],d:+a[2]};}
+function daysBetween(a,b){return Math.round((utc(b.y,b.m,b.d)-utc(a.y,a.m,a.d))/86400000);}
+function ageAt(p,k){if(!p.y)return null;var o=parseKey(k),a=o.y-p.y;if(p.cal==='l'&&p.m===12&&o.m<=2)a-=1;return a>0?a:null;}
+function weekday(o){return '周'+WK[utc(o.y,o.m,o.d).getUTCDay()];}
+function personDesc(p){return p.cal==='l'?'农历 '+LM[p.m-1]+'月'+LDN[p.d-1]:'西历 '+p.m+'月'+p.d+'日';}
+
+/* ---------- 存储（仅本机） ---------- */
+function localSave(){try{localStorage.setItem('bday-v1',JSON.stringify(S));}catch(e){toast('保存失败：浏览器存储不可用');}}
+function save(){S.ts=Date.now();localSave();}
+function loadLocal(){try{var v=JSON.parse(localStorage.getItem('bday-v1')||'null');if(v&&v.people){S.people=v.people;S.remind=v.remind||[0,1];S.ts=v.ts||0;}}catch(e){}}
+
+/* ---------- 视图 ---------- */
+function render(){
+  var app=$('app');app.textContent='';
+  var tabs=[['list','🎂','即将'],['cal','📅','日历'],['set','⚙️','提醒']];
+  var tb=$('tabs');tb.textContent='';
+  tabs.forEach(function(t){var b=el('button',ui.tab===t[0]?'on':'');b.appendChild(el('span',null,t[1]));b.appendChild(el('div',null,t[2]));
+    b.onclick=function(){ui.tab=t[0];render();};tb.appendChild(b);});
+  $('fab').style.display=ui.tab==='set'?'none':'block';
+  if(ui.tab==='list')viewList(app);else if(ui.tab==='cal')viewCal(app);else viewSet(app);
+}
+function personRow(p,k,showDays){
+  var b=el('button','row');
+  b.appendChild(el('div','av',(p.name||'?').charAt(0)));
+  var g=el('div','grow');g.appendChild(el('div','nm',p.name));
+  var o=parseKey(k),l=lunarOf(o.y,o.m,o.d);
+  var age=ageAt(p,k);
+  g.appendChild(el('div','sub',personDesc(p)+(age?' · '+age+'岁':'')));
+  b.appendChild(g);
+  var r=el('div','badge');
+  if(showDays){var n=daysBetween({y:TY,m:TM,d:TD},o);
+    if(n===0){r.className='badge today';r.textContent='今天 🎉';}
+    else{r.textContent=n+' 天后';var s=el('div','sub',o.m+'/'+o.d+' '+weekday(o));r.appendChild(s);}}
+  else{r.textContent=l?lunarText(l):'';}
+  b.appendChild(r);b.onclick=function(){openSheet(p);};return b;
+}
+function viewList(app){
+  app.appendChild(el('h1',null,'🎂 生日提醒'));
+  if(!lunarOK)app.appendChild(el('div','note','当前浏览器不支持农历计算，农历生日将无法显示。'));
+  if(!S.people.length){var c=el('div','card empty');c.appendChild(el('div',null,'还没有生日'));
+    var ad=el('div','note','点右下角 + 添加，可选农历或西历');c.appendChild(ad);app.appendChild(c);return;}
+  var items=S.people.map(function(p){return {p:p,k:nextOcc(p)};}).filter(function(x){return x.k;}).sort(function(a,b){return a.k<b.k?-1:a.k>b.k?1:0;});
+  var card=el('div','card');items.forEach(function(x){card.appendChild(personRow(x.p,x.k,true));});app.appendChild(card);
+}
+function viewCal(app){
+  var Y=ui.y,M=ui.m;
+  var h=el('div','calhead');h.appendChild(el('b',null,Y+' 年 '+M+' 月'));
+  var nav=el('div','nav');
+  [['‹',-1],['今天',0],['›',1]].forEach(function(a){var b=el('button',null,a[0]);b.onclick=function(){
+    if(a[1]===0){ui.y=TY;ui.m=TM;ui.sel=TODAY;}else{ui.m+=a[1];if(ui.m<1){ui.m=12;ui.y--;}if(ui.m>12){ui.m=1;ui.y++;}}render();};nav.appendChild(b);});
+  h.appendChild(nav);app.appendChild(h);
+  var first=utc(Y,M,1).getUTCDay(),start=Date.UTC(Y,M-1,1-first,12);
+  var cells=[];for(var i=0;i<42;i++){var o=new Date(start+i*86400000);cells.push({y:o.getUTCFullYear(),m:o.getUTCMonth()+1,d:o.getUTCDate()});}
+  var bmap={},years={};years[cells[0].y]=1;years[cells[41].y]=1;
+  Object.keys(years).forEach(function(yy){S.people.forEach(function(p){occurrences(p,+yy).forEach(function(k){(bmap[k]=bmap[k]||[]).push(p);});});});
+  var card=el('div','card grid');
+  WK.forEach(function(w){card.appendChild(el('div','wk',w));});
+  cells.forEach(function(c){var k=key(c.y,c.m,c.d),l=lunarOf(c.y,c.m,c.d);
+    var b=el('button','cell'+(c.m!==M?' out':'')+(k===TODAY?' today':'')+(k===ui.sel?' sel':''));
+    b.appendChild(el('div','n',String(c.d)));
+    b.appendChild(el('div','l',l?(l.d===1?(l.leap?'闰':'')+LM[l.m-1]+'月':LDN[l.d-1]):''));
+    if(bmap[k])b.appendChild(el('span','dot'));
+    b.onclick=function(){ui.sel=k;if(c.m!==M){ui.y=c.y;ui.m=c.m;}render();};card.appendChild(b);});
+  app.appendChild(card);
+  var s=parseKey(ui.sel),sl=lunarOf(s.y,s.m,s.d);
+  app.appendChild(el('div','sec',s.y+'年'+s.m+'月'+s.d+'日 · '+weekday(s)+(sl?' · 农历'+lunarText(sl):'')));
+  var list=bmap[ui.sel];
+  if(list&&list.length){var c2=el('div','card');list.forEach(function(p){c2.appendChild(personRow(p,ui.sel,false));});app.appendChild(c2);}
+  else{var e=el('div','card empty','这天没有生日');app.appendChild(e);}
+}
+function viewSet(app){
+  app.appendChild(el('h1',null,'⚙️ 提醒设置'));
+  app.appendChild(el('div','sec','什么时候提醒（早上 9 点）'));
+  var card=el('div','card chips');
+  [[0,'生日当天'],[1,'提前 1 天'],[3,'提前 3 天'],[7,'提前 7 天']].forEach(function(o){
+    var on=S.remind.indexOf(o[0])>=0,b=el('button','chip'+(on?' on':''),o[1]);
+    b.onclick=function(){var i=S.remind.indexOf(o[0]);if(i>=0)S.remind.splice(i,1);else S.remind.push(o[0]);save();render();};card.appendChild(b);});
+  app.appendChild(card);
+  app.appendChild(el('div','sec','让 iPhone 每年自动提醒'));
+  var c2=el('div','card pad');
+  var ex=el('button','btn','导出到日历（.ics）');ex.onclick=exportIcs;c2.appendChild(ex);
+  var n=el('div','note');n.style.marginTop='12px';
+  n.textContent='点导出后在分享面板选「日历」（或点开下载的文件），选「添加全部」到 iPhone 日历，之后系统会在生日当天（和你选的提前日）自动弹出提醒。西历生日为每年重复；农历生日已按每年对应的西历日期生成未来 15 年。新增或修改生日后，请重新导出（旧的日历事件需自行删除，避免重复）。';
+  c2.appendChild(n);app.appendChild(c2);
+  app.appendChild(el('div','sec','数据备份'));
+  var c4=el('div','card pad');
+  var eb=el('button','btn ghost','导出备份（.json）');eb.onclick=exportBackup;c4.appendChild(eb);
+  var ib=el('button','btn ghost','导入备份');ib.style.marginTop='10px';
+  var fi=document.createElement('input');fi.type='file';fi.accept='.json,application/json';fi.style.display='none';
+  fi.onchange=function(){if(fi.files[0])importBackup(fi.files[0]);};ib.onclick=function(){fi.click();};
+  c4.appendChild(ib);c4.appendChild(fi);app.appendChild(c4);
+  var c3=el('div','note');c3.style.margin='14px 4px';c3.textContent='共 '+S.people.length+' 人。数据只保存在这台手机上，换手机或清除网站数据前请先导出备份。农历生日若出生在闰月，按同名普通月计算。';
+  app.appendChild(c3);
+}
+
+/* ---------- 添加 / 编辑 ---------- */
+function openSheet(p){
+  var edit=!!p;p=p||{id:'',name:'',cal:'s',m:TM,d:TD,y:''};
+  var sh=$('sheet');sh.textContent='';
+  sh.appendChild(el('h2',null,edit?'编辑生日':'添加生日'));
+  var st={cal:p.cal};
+  sh.appendChild(el('label',null,'姓名'));
+  var name=document.createElement('input');name.maxLength=30;name.placeholder='例如：妈妈';name.value=p.name;sh.appendChild(name);
+  sh.appendChild(el('label',null,'按哪种历法'));
+  var seg=el('div','seg'),bs=el('button',null,'西历（阳历）'),bl=el('button',null,'农历');bs.type=bl.type='button';
+  seg.appendChild(bs);seg.appendChild(bl);sh.appendChild(seg);
+  sh.appendChild(el('label',null,'生日日期'));
+  var two=el('div','two'),sm=document.createElement('select'),sd=document.createElement('select');two.appendChild(sm);two.appendChild(sd);sh.appendChild(two);
+  sh.appendChild(el('label',null,'出生年份（选填，用来算年龄）'));
+  var yr=document.createElement('input');yr.type='number';yr.inputMode='numeric';yr.placeholder='例如：1990';yr.value=p.y||'';sh.appendChild(yr);
+  var prev=el('div','prev');sh.appendChild(prev);
+  var m0=p.m,d0=p.d;
+  function fill(){
+    var m=+sm.value||m0,d=+sd.value||d0;sm.textContent='';sd.textContent='';
+    for(var i=1;i<=12;i++){var o=el('option',null,st.cal==='l'?LM[i-1]+'月':i+' 月');o.value=i;sm.appendChild(o);}
+    var nd=st.cal==='l'?30:31;
+    for(var j=1;j<=nd;j++){var q=el('option',null,st.cal==='l'?LDN[j-1]:j+' 日');q.value=j;sd.appendChild(q);}
+    sm.value=m;sd.value=Math.min(d,nd);
+  }
+  function upd(){
+    bs.className=st.cal==='s'?'on':'';bl.className=st.cal==='l'?'on':'';
+    var t={cal:st.cal,m:+sm.value,d:+sd.value};var k=nextOcc(t);
+    if(!k){prev.textContent='（当前设置下近几年没有这个日期）';return;}
+    var o=parseKey(k),l=lunarOf(o.y,o.m,o.d);
+    prev.textContent=st.cal==='l'?'下一次：西历 '+o.y+'年'+o.m+'月'+o.d+'日 '+weekday(o):'下一次：'+o.y+'年'+o.m+'月'+o.d+'日 '+weekday(o)+(l?'（农历'+lunarText(l)+'）':'');
+  }
+  fill();upd();
+  bs.onclick=function(){m0=+sm.value;d0=+sd.value;st.cal='s';fill();upd();};
+  bl.onclick=function(){m0=+sm.value;d0=+sd.value;st.cal='l';fill();upd();};
+  sm.onchange=sd.onchange=upd;
+  var ok=el('button','btn','保存');ok.style.marginTop='16px';ok.type='button';
+  ok.onclick=function(){
+    var nm=name.value.trim();if(!nm){toast('请输入姓名');name.focus();return;}
+    var yv=parseInt(yr.value,10);if(!(yv>1800&&yv<=TY))yv='';
+    var rec={id:p.id||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),name:nm,cal:st.cal,m:+sm.value,d:+sd.value,y:yv};
+    var i=S.people.findIndex(function(x){return x.id===rec.id;});
+    if(i>=0)S.people[i]=rec;else S.people.push(rec);
+    save();closeSheet();render();toast('已保存');
+  };
+  sh.appendChild(ok);
+  if(edit){var del=el('button','btn danger','删除');del.style.marginTop='10px';del.type='button';
+    del.onclick=function(){if(del.dataset.s!=='1'){del.dataset.s='1';del.textContent='再点一次确认删除';return;}
+      S.people=S.people.filter(function(x){return x.id!==p.id;});save();closeSheet();render();};sh.appendChild(del);}
+  var cn=el('button','btn ghost','取消');cn.style.marginTop='10px';cn.type='button';cn.onclick=closeSheet;sh.appendChild(cn);
+  $('mask').classList.add('show');
+}
+function closeSheet(){$('mask').classList.remove('show');}
+$('mask').addEventListener('click',function(e){if(e.target===this)closeSheet();});
+$('fab').onclick=function(){openSheet(null);};
+
+/* ---------- 导出 .ics ---------- */
+function esc(t){return String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+function ymd(k){return k.replace(/-/g,'');}
+function nextDay(k){var o=parseKey(k),t=new Date(Date.UTC(o.y,o.m-1,o.d+1,12));return key(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate());}
+function buildIcs(){
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BirthdayReminder//CN','CALSCALE:GREGORIAN','X-WR-CALNAME:生日提醒'];
+  var stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  var remind=S.remind.slice().sort(function(a,b){return a-b;});
+  function ev(p,k,rrule,idx){
+    var o=parseKey(k),l=lunarOf(o.y,o.m,o.d),age=ageAt(p,k);
+    L.push('BEGIN:VEVENT','UID:bday-'+p.id+'-'+idx+'@birthday-reminder','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(k),'DTEND;VALUE=DATE:'+ymd(nextDay(k)));
+    if(rrule)L.push('RRULE:FREQ=YEARLY');
+    L.push('SUMMARY:'+esc('🎂 '+p.name+'的生日'+(rrule&&false?'':'')));
+    L.push('DESCRIPTION:'+esc(personDesc(p)+(l?'（农历'+lunarText(l)+'）':'')+(age&&!rrule?'，'+age+'岁':'')));
+    L.push('TRANSP:TRANSPARENT');
+    remind.forEach(function(n){L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(p.name+(n===0?'今天生日':'的生日还有'+n+'天')),'TRIGGER:'+(n===0?'PT9H':n===1?'-PT15H':'-P'+(n-1)+'DT15H'),'END:VALARM');});
+    L.push('END:VEVENT');
+  }
+  S.people.forEach(function(p){
+    if(p.cal==='s'&&!(p.m===2&&p.d===29)){ev(p,occurrences(p,TY)[0],true,'r');}
+    else{for(var Y=TY;Y<TY+15;Y++){occurrences(p,Y).forEach(function(k,i){ev(p,k,false,Y+'-'+i);});}}
+  });
+  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
+}
+async function saveFile(name,text,mime){
+  var file=new File([text],name,{type:mime});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true;}}
+  catch(e){if(e&&e.name==='AbortError')return false;}
+  var url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);return true;
+}
+async function exportIcs(){
+  if(!S.people.length){toast('请先添加生日');return;}
+  if(!S.remind.length){toast('请至少选一个提醒时间');return;}
+  if(!lunarOK&&S.people.some(function(p){return p.cal==='l';})){toast('此浏览器无法计算农历');return;}
+  try{if(await saveFile('birthdays.ics',buildIcs(),'text/calendar'))toast('已导出，选「日历」即可添加');}
+  catch(e){toast('导出失败，请重试');}
+}
+async function exportBackup(){
+  try{if(await saveFile('birthday-backup.json',JSON.stringify({people:S.people,remind:S.remind}),'application/json'))toast('备份已导出');}
+  catch(e){toast('导出失败，请重试');}
+}
+function importBackup(file){
+  var r=new FileReader();
+  r.onload=function(){try{var v=JSON.parse(r.result);if(!v||!Array.isArray(v.people))throw 0;
+    var have={};S.people.forEach(function(p){have[p.id]=1;});var n=0;
+    v.people.forEach(function(p){if(p&&p.id&&p.name&&!have[p.id]){S.people.push(p);n++;}});
+    save();render();toast('已导入 '+n+' 人');}catch(e){toast('备份文件无效');}};
+  r.readAsText(file);
+}
+window.addEventListener('error',function(e){toast('出错：'+e.message);});
+loadLocal();render();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+
+})();
+</script>
+</body>
+</html>
