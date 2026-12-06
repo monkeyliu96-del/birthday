@@ -19,8 +19,8 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 0}
 button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{max-width:520px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
-h1{font-size:22px;margin:4px 0 14px;display:flex;align-items:center;gap:8px}
+#app{max-width:520px;margin:0 auto;padding:62px 16px calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:-46px 0 14px;height:38px;display:flex;align-items:center;gap:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px}
 .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
 .row:last-child{border-bottom:0}
@@ -97,6 +97,10 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .srow select{background:none;border:0;color:var(--acc);font-weight:600;font-size:16px;text-align:right;text-align-last:right;max-width:60%;padding:0;font-family:inherit}
 .acb{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:14px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:17px;font-weight:700;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
 .acb.in{background:var(--acc);color:#fff;border-color:transparent}
+.si{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:16px;flex:none;background:var(--acc2)}
+.srow .sl{flex:1;min-width:0}
+.fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin:16px 0 0;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;font-size:16px;font-weight:600}
+.fold i{font-style:normal;color:var(--mute);transition:transform .2s}.fold.open i{transform:rotate(90deg)}
 *::-webkit-scrollbar{display:none}html,body,#sheet,#app{scrollbar-width:none}
 .srow input{width:auto;background:none;border:0;padding:0;text-align:right;color:var(--acc);font-weight:600}
 .gf{font-size:13px;color:var(--mute);margin:8px 6px 0}
@@ -116,7 +120,7 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 var LM=['正','二','三','四','五','六','七','八','九','十','冬','腊'];
 var LDN=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
 var WK=['日','一','二','三','四','五','六'];
-var S={people:[],alerts:[0,1440],ts:0,time:'09:00'};
+var S={people:[],alerts:[0],ts:0,time:'09:00'};
 var CATS=[{k:'family',n:'亲人',e:'👪',c:'#e0605a'},{k:'friend',n:'朋友',e:'🤝',c:'#e59a2f'},{k:'colleague',n:'同事',e:'💼',c:'#4a8fd9'},{k:'other',n:'其他',e:'⭐',c:'#8a8178'}];
 function catOf(p){for(var i=0;i<CATS.length;i++)if(CATS[i].k===p.c)return CATS[i];return CATS[3];}
 var ui={tab:'list',y:0,m:0,sel:null,cat:'all'};
@@ -242,7 +246,7 @@ async function restoreCloud(quiet){
   }catch(e){toast('恢复失败：'+(e&&e.message||'网络'));}
 }
 function save(){S.ts=Date.now();localSave();scheduleSync();}
-function loadLocal(){try{var v=JSON.parse(localStorage.getItem('bday-v1')||'null');if(v&&v.people){S.people=v.people;S.alerts=v.alerts||(v.remind?v.remind.map(function(d){return d*1440;}):[0,1440]);S.ts=v.ts||0;S.time=v.time||'09:00';}}catch(e){}}
+function loadLocal(){try{var v=JSON.parse(localStorage.getItem('bday-v1')||'null');if(v&&v.people){S.people=v.people;S.alerts=(v.alerts||(v.remind?v.remind.map(function(d){return d*1440;}):[0])).slice(0,1);S.ts=v.ts||0;S.time=v.time||'09:00';}}catch(e){}}
 
 /* ---------- 视图 ---------- */
 function openAccount(){
@@ -314,6 +318,10 @@ function viewList(app){
   [[all.filter(function(x){return x.n<=30;}).length,'30 天内'],[all.filter(function(x){var o=parseKey(x.k);return o.y===TY&&o.m===TM;}).length,'本月'],[S.people.length,'共计']].forEach(function(a){
     var d=el('div','stat');d.appendChild(el('b',null,String(a[0])));d.appendChild(el('span',null,a[1]));st.appendChild(d);});
   app.appendChild(st);
+  // fold
+  var fo=el('button','fold'+(ui.open?' open':''));fo.appendChild(el('span',null,'全部生日 · '+S.people.length+' 人'));fo.appendChild(el('i',null,'›'));
+  fo.onclick=function(){ui.open=!ui.open;render();};app.appendChild(fo);
+  if(!ui.open)return;
   // filter
   var fb=el('div','fbar');
   [{k:'all',n:'全部',e:''}].concat(CATS).forEach(function(c){
@@ -355,40 +363,36 @@ function viewCal(app){
   var lg=el('div','lg');CATS.forEach(function(c){var sp=el('span');var i=document.createElement('i');i.style.background=c.c;sp.appendChild(i);sp.appendChild(document.createTextNode(c.n));lg.appendChild(sp);});app.appendChild(lg);
 }
 function viewSet(app){
-  app.appendChild(el('h1',null,'⚙️ 设置'));
+  app.appendChild(el('h1',null,'设置'));
+  function row(ic,lb,right,tag){var r=el(tag||'div','srow');r.appendChild(el('span','si',ic));r.appendChild(el('span','sl',lb));if(right)r.appendChild(right);return r;}
   /* 提醒 */
   app.appendChild(el('div','sec','提醒'));
   var g1=el('div','card');
-  var AO=[[-1,'无'],[0,'准时'],[5,'5 分钟前'],[10,'10 分钟前'],[15,'15 分钟前'],[30,'30 分钟前'],[60,'1 小时前'],[120,'2 小时前'],[1440,'1 天前'],[2880,'2 天前'],[4320,'3 天前'],[10080,'1 周前']];
-  var sels=[];
-  ['提醒','第二个提醒'].forEach(function(lb,i){
-    var r=el('div','srow');r.appendChild(el('span',null,lb));
-    var sl=document.createElement('select');
-    var cur=S.alerts[i]===undefined?-1:S.alerts[i];
-    var opts=AO.slice();if(!opts.some(function(o){return o[0]===cur;}))opts.push([cur,alertLabel(cur)]);
-    opts.forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];if(o[0]===cur)op.selected=true;sl.appendChild(op);});
-    sl.onchange=function(){var a=[];sels.forEach(function(x){var v=+x.value;if(v>=0&&a.indexOf(v)<0)a.push(v);});S.alerts=a;save();toast('提醒已更新');};
-    sels.push(sl);r.appendChild(sl);g1.appendChild(r);});
-  var tr=el('div','srow');tr.appendChild(el('span',null,'生日当天的时间'));
   var ti=document.createElement('input');ti.type='time';ti.value=S.time||'09:00';
-  ti.onchange=function(){if(!ti.value)return;S.time=ti.value;save();toast('已改为 '+ti.value);};
-  tr.appendChild(ti);g1.appendChild(tr);app.appendChild(g1);
-  app.appendChild(el('div','gf','「准时」= 上面设定的时间；其它选项是在此之前多久提醒。'));
+  ti.onchange=function(){if(!ti.value)return;S.time=ti.value;save();toast('当天时间已改为 '+ti.value);};
+  g1.appendChild(row('🕘','当天时间',ti));
+  var AO=[[-1,'不提醒'],[0,'准时'],[5,'5 分钟前'],[10,'10 分钟前'],[15,'15 分钟前'],[30,'30 分钟前'],[60,'1 小时前'],[120,'2 小时前'],[1440,'1 天前'],[2880,'2 天前'],[4320,'3 天前'],[10080,'1 周前']];
+  var sl=document.createElement('select');var cur=S.alerts.length?S.alerts[0]:-1;
+  var opts=AO.slice();if(!opts.some(function(o){return o[0]===cur;}))opts.push([cur,alertLabel(cur)]);
+  opts.forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];if(o[0]===cur)op.selected=true;sl.appendChild(op);});
+  sl.onchange=function(){var v=+sl.value;S.alerts=v>=0?[v]:[];save();toast('提醒已更新');};
+  g1.appendChild(row('⏰','提醒',sl));app.appendChild(g1);
+  app.appendChild(el('div','gf','在生日当天的「当天时间」提醒；选「1 小时前」就提早 1 小时，选「1 天前」就提前一天的同一时间。'));
   /* 通知 */
   app.appendChild(el('div','sec','通知'));
   var gn=el('div','card'),pOn=(window.Notification&&Notification.permission==='granted'&&!!tok());
-  var n1=el('button','srow'+(pOn?'':' act'),pOn?'重新开启通知':'开启通知');n1.appendChild(el('span','rt ck',pOn?'✓':''));n1.onclick=enablePush;gn.appendChild(n1);
-  var n2=el('button','srow','发送测试通知');n2.appendChild(el('span','rt','›'));n2.onclick=testPush;gn.appendChild(n2);
+  var n1=row('🔔',pOn?'重新开启通知':'开启通知',el('span','rt ck',pOn?'✓':'›'),'button');n1.onclick=enablePush;gn.appendChild(n1);
+  var n2=row('📨','发送测试通知',el('span','rt','›'),'button');n2.onclick=testPush;gn.appendChild(n2);
   app.appendChild(gn);
   app.appendChild(el('div','gf',isStandalone()?'到点会由 App 直接弹出通知。':'需要先添加到主屏幕，并从主屏幕图标打开。'));
   /* 日历 */
   var t0=tok();
+  app.appendChild(el('div','sec','日历'));
   if(t0){
-    app.appendChild(el('div','sec','日历'));
     var g4=el('div','card');
     var wc='webcal://'+(FEED+'?t='+t0).replace('https://','');
-    var a1=el('a','srow act','订阅到 iPhone 日历');a1.href=wc;g4.appendChild(a1);app.appendChild(g4);
-    app.appendChild(el('div','gf','订阅的日历只显示生日，不弹提醒；提醒由上面的通知负责。'));
+    var a1=row('📅','订阅到 iPhone 日历',el('span','rt','›'),'a');a1.href=wc;g4.appendChild(a1);app.appendChild(g4);
+    app.appendChild(el('div','gf','日历里只显示生日，不弹提醒；更新有延迟，由 iPhone 决定。'));
   }else app.appendChild(el('div','gf','登录账号（右上角）后，数据才会同步到云端，通知和日历订阅才能使用。'));
   app.appendChild(el('div','gf','共 '+S.people.length+' 人。'));
 }
