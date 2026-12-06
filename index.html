@@ -177,6 +177,23 @@ function localSave(){try{localStorage.setItem('bday-v1',JSON.stringify(S));}catc
 var FEED='https://vnaedljaafxqakrzxarn.supabase.co/functions/v1/birthday-feed';
 var syncT=null,syncMsg='';
 function tok(){try{return localStorage.getItem('bday-token')||'';}catch(e){return '';}}
+var SUPA_KEY='sb_publishable_6tSRBZ_fuchtB4LHFZYSyw_uJzaGQdD',SUPA_URL='https://vnaedljaafxqakrzxarn.supabase.co',SUPA_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+var SB=null,SBP=null,SESS=null;
+function sbBoot(){if(SBP)return SBP;SBP=import(SUPA_JS).then(function(m){
+  SB=m.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'bday.auth'}});
+  SB.auth.onAuthStateChange(function(ev,ss){SESS=ss||null;});
+  return SB.auth.getSession().then(function(r){SESS=r.data.session;return SB;});
+}).catch(function(e){SBP=null;throw e;});return SBP;}
+async function linkAccount(){
+  if(!SESS)throw new Error('未登录');
+  var r=await fetch(FEED+'?action=link',{method:'POST',headers:{'Content-Type':'text/plain',Authorization:'Bearer '+SESS.access_token,apikey:SUPA_KEY},body:JSON.stringify({legacy:tok()})});
+  if(!r.ok)throw new Error('绑定失败 '+r.status);
+  var j=await r.json();try{localStorage.setItem('bday-token',j.token);}catch(e){}
+  return j;
+}
+async function afterLogin(){
+  await linkAccount();await restoreCloud(true);await doSync();render();
+}
 function hhmm(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
 function scheduleSync(){if(!tok())return;clearTimeout(syncT);syncT=setTimeout(doSync,1200);}
 async function doSync(){
@@ -190,7 +207,7 @@ async function doSync(){
 function isStandalone(){return window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);}
 function u8(b64){var p='='.repeat((4-b64.length%4)%4),r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
 async function enablePush(){
-  if(!tok()){toast('请先在下方连接订阅码');return;}
+  if(!tok()){toast('请先在下面登录账号');return;}
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('请从主屏幕图标打开 App（Safari 里不支持通知）');return;}
   if(!isStandalone()){toast('请先添加到主屏幕，再从主屏幕图标打开');return;}
   try{
@@ -336,24 +353,33 @@ function viewSet(app){
   var n2=el('button','srow','发送测试通知');n2.appendChild(el('span','rt','›'));n2.onclick=testPush;gn.appendChild(n2);
   app.appendChild(gn);
   app.appendChild(el('div','gf',isStandalone()?'到点会由 App 直接弹出通知。':'需要先添加到主屏幕，并从主屏幕图标打开。'));
-  /* 订阅 */
-  app.appendChild(el('div','sec','日历与换手机'));
+  /* 账号 */
+  app.appendChild(el('div','sec','账号'));
   var g2=el('div','card'),t0=tok();
-  if(!t0){
-    var r0=el('div','srow');var ti2=document.createElement('input');ti2.placeholder='粘贴订阅码';ti2.autocapitalize='off';ti2.autocomplete='off';ti2.style.textAlign='left';ti2.style.flex='1';r0.appendChild(ti2);g2.appendChild(r0);
-    var sb=el('button','srow act','连接');
-    sb.onclick=async function(){var v=ti2.value.trim();if(!/^[0-9a-f]{32,64}$/.test(v)){toast('订阅码格式不对');return;}
-      try{localStorage.setItem('bday-token',v);}catch(e){toast('无法保存');return;}
-      await restoreCloud(true);var ok=await doSync();toast(ok?'已连接并同步':'已保存，但同步失败');render();};
-    g2.appendChild(sb);app.appendChild(g2);
-    app.appendChild(el('div','gf','连接后，新增或修改生日会自动同步到日历。'));
+  if(SESS){
+    var ar=el('div','srow');ar.appendChild(el('span',null,'已登录'));ar.appendChild(el('span','rt',SESS.user.email||''));g2.appendChild(ar);
+    var so=el('button','srow danger','退出登录');
+    so.onclick=async function(){if(so.dataset.s!=='1'){so.dataset.s='1';so.textContent='再点一次确认退出';return;}
+      try{await SB.auth.signOut();}catch(e){}try{localStorage.removeItem('bday-token');}catch(e){}SESS=null;toast('已退出，这台手机上的数据会保留');render();};
+    g2.appendChild(so);app.appendChild(g2);
+    app.appendChild(el('div','gf','和记账 App 同一个账号。换手机时用同一账号登录，生日和提醒设置会自动恢复，再点一次「开启通知」即可。'));
+    if(t0){
+      app.appendChild(el('div','sec','日历'));
+      var g4=el('div','card');
+      var wc='webcal://'+(FEED+'?t='+t0).replace('https://','');
+      var a1=el('a','srow act','订阅到 iPhone 日历');a1.href=wc;g4.appendChild(a1);app.appendChild(g4);
+      app.appendChild(el('div','gf','订阅的日历只显示生日，不弹提醒；提醒由上面的通知负责。'));
+    }
   }else{
-    var wc='webcal://'+(FEED+'?t='+t0).replace('https://','');
-    var a1=el('a','srow act','订阅到 iPhone 日历');a1.href=wc;g2.appendChild(a1);
-    var c1=el('button','srow','复制订阅码（换手机用）');c1.appendChild(el('span','rt','›'));
-    c1.onclick=function(){try{navigator.clipboard.writeText(t0).then(function(){toast('订阅码已复制');},function(){toast('复制失败');});}catch(e){toast('复制失败');}};g2.appendChild(c1);
-    app.appendChild(g2);
-    app.appendChild(el('div','gf','生日数据已自动同步到云端。换手机：在新手机装好 App，粘贴订阅码连接即可，再点一次「开启通知」。'));
+    var r1=el('div','srow'),em=document.createElement('input');em.type='email';em.placeholder='邮箱';em.autocapitalize='off';em.autocomplete='username';em.style.textAlign='left';em.style.flex='1';r1.appendChild(em);g2.appendChild(r1);
+    var r2=el('div','srow'),pw=document.createElement('input');pw.type='password';pw.placeholder='密码';pw.autocomplete='current-password';pw.style.textAlign='left';pw.style.flex='1';r2.appendChild(pw);g2.appendChild(r2);
+    var lb=el('button','srow act','登录');
+    lb.onclick=async function(){var e1=em.value.trim(),p1=pw.value;if(!e1||!p1){toast('请输入邮箱和密码');return;}
+      lb.disabled=true;lb.textContent='请稍候…';
+      try{await sbBoot();var r=await SB.auth.signInWithPassword({email:e1,password:p1});if(r.error)throw r.error;SESS=r.data.session;await afterLogin();toast('已登录并同步');}
+      catch(e){toast('登录失败：'+(/Invalid login/i.test(e&&e.message||'')?'邮箱或密码不对':(e&&e.message||'网络')));lb.disabled=false;lb.textContent='登录';}};
+    g2.appendChild(lb);app.appendChild(g2);
+    app.appendChild(el('div','gf','用记账 App 的邮箱和密码登录。登录后数据自动同步到云端，换手机也不会丢。'));
   }
   app.appendChild(el('div','gf','共 '+S.people.length+' 人。'));
 }
@@ -484,7 +510,7 @@ function importBackup(file){
 window.addEventListener('error',function(e){toast('出错：'+e.message);});
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
-loadLocal();render();if(tok())setTimeout(doSync,1500);
+loadLocal();render();sbBoot().then(function(){if(SESS&&!tok())afterLogin();else if(SESS)render();}).catch(function(){});if(tok())setTimeout(doSync,1500);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 
