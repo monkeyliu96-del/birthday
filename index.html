@@ -163,7 +163,29 @@ function personDesc(p){return p.cal==='l'?'农历 '+LM[p.m-1]+'月'+LDN[p.d-1]:'
 
 /* ---------- 存储（仅本机） ---------- */
 function localSave(){try{localStorage.setItem('bday-v1',JSON.stringify(S));}catch(e){toast('保存失败：浏览器存储不可用');}}
-function save(){S.ts=Date.now();localSave();}
+var FEED='https://vnaedljaafxqakrzxarn.supabase.co/functions/v1/birthday-feed';
+var syncT=null,syncMsg='';
+function tok(){try{return localStorage.getItem('bday-token')||'';}catch(e){return '';}}
+function hhmm(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
+function scheduleSync(){if(!tok())return;clearTimeout(syncT);syncT=setTimeout(doSync,1200);}
+async function doSync(){
+  var t=tok();if(!t)return false;
+  try{
+    var r=await fetch(FEED+'?t='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({data:{people:S.people,remind:S.remind},ics:buildIcs()})});
+    if(!r.ok)throw new Error(String(r.status));
+    syncMsg='已同步 '+hhmm();var e=$('syncmsg');if(e)e.textContent=syncMsg;return true;
+  }catch(e){syncMsg='同步失败（'+(e&&e.message||'网络')+'），下次修改时会重试';var x=$('syncmsg');if(x)x.textContent=syncMsg;return false;}
+}
+async function restoreCloud(){
+  var t=tok();if(!t)return;
+  try{var r=await fetch(FEED+'?t='+encodeURIComponent(t)+'&format=json');if(!r.ok)throw new Error(String(r.status));
+    var v=await r.json();if(!v||!Array.isArray(v.people)){toast('云端还没有数据');return;}
+    var have={};S.people.forEach(function(p){have[p.id]=1;});var n=0;
+    v.people.forEach(function(p){if(p&&p.id&&p.name&&!have[p.id]){S.people.push(p);n++;}});
+    save();render();toast('已从云端恢复 '+n+' 人');
+  }catch(e){toast('恢复失败：'+(e&&e.message||'网络'));}
+}
+function save(){S.ts=Date.now();localSave();scheduleSync();}
 function loadLocal(){try{var v=JSON.parse(localStorage.getItem('bday-v1')||'null');if(v&&v.people){S.people=v.people;S.remind=v.remind||[0,1];S.ts=v.ts||0;}}catch(e){}}
 
 /* ---------- 视图 ---------- */
@@ -260,7 +282,31 @@ function viewSet(app){
     var on=S.remind.indexOf(o[0])>=0,b=el('button','chip'+(on?' on':''),o[1]);
     b.onclick=function(){var i=S.remind.indexOf(o[0]);if(i>=0)S.remind.splice(i,1);else S.remind.push(o[0]);save();render();};card.appendChild(b);});
   app.appendChild(card);
-  app.appendChild(el('div','sec','让 iPhone 每年自动提醒'));
+  app.appendChild(el('div','sec','订阅日历（推荐：改了会自动同步）'));
+  var cs=el('div','card pad'),t0=tok();
+  if(!t0){
+    cs.appendChild(el('div','note','把订阅码粘贴到下面，保存一次即可。之后新增或修改生日，iPhone 日历会自动更新，不用再导出。'));
+    var ti=document.createElement('input');ti.placeholder='粘贴订阅码';ti.style.marginTop='10px';ti.autocapitalize='off';ti.autocomplete='off';cs.appendChild(ti);
+    var tb=el('button','btn','保存订阅码');tb.style.marginTop='10px';
+    tb.onclick=async function(){var v=ti.value.trim();if(!/^[0-9a-f]{32,64}$/.test(v)){toast('订阅码格式不对');return;}
+      try{localStorage.setItem('bday-token',v);}catch(e){toast('无法保存');return;}
+      var ok=await doSync();toast(ok?'已连接并同步':'已保存，但同步失败');render();};
+    cs.appendChild(tb);
+  }else{
+    var url=FEED+'?t='+t0,wc='webcal://'+url.replace('https://','');
+    var a=el('a','btn','订阅到 iPhone 日历');a.href=wc;a.style.textDecoration='none';a.style.textAlign='center';cs.appendChild(a);
+    var cp=el('button','btn ghost','复制订阅链接');cp.style.marginTop='10px';
+    cp.onclick=function(){try{navigator.clipboard.writeText(wc).then(function(){toast('已复制');},function(){toast('复制失败，请长按下方链接手动复制');});}catch(e){toast('复制失败，请长按下方链接手动复制');}};cs.appendChild(cp);
+    var ro=document.createElement('input');ro.readOnly=true;ro.value=wc;ro.style.marginTop='10px';ro.style.fontSize='12px';ro.onfocus=function(){ro.select();};cs.appendChild(ro);
+    var sy=el('button','btn ghost','立即同步');sy.style.marginTop='10px';sy.onclick=async function(){var ok=await doSync();toast(ok?'已同步':'同步失败');};cs.appendChild(sy);
+    var rs=el('button','btn ghost','从云端恢复');rs.style.marginTop='10px';rs.onclick=restoreCloud;cs.appendChild(rs);
+    var st=el('div','note',syncMsg||'已连接，修改后自动同步');st.id='syncmsg';st.style.marginTop='10px';cs.appendChild(st);
+    var n2=el('div','note','点「订阅到 iPhone 日历」后，在弹出的页面点「订阅」。日历会定时刷新（通常每小时到每天一次），所以修改后可能要稍等才出现。');n2.style.marginTop='8px';cs.appendChild(n2);
+    var cl=el('button','btn danger','断开订阅码');cl.style.marginTop='10px';
+    cl.onclick=function(){if(cl.dataset.s!=='1'){cl.dataset.s='1';cl.textContent='再点一次确认断开';return;}try{localStorage.removeItem('bday-token');}catch(e){}render();};cs.appendChild(cl);
+  }
+  app.appendChild(cs);
+  app.appendChild(el('div','sec','一次性导出（不用订阅时）'));
   var c2=el('div','card pad');
   var ex=el('button','btn','导出到日历（.ics）');ex.onclick=exportIcs;c2.appendChild(ex);
   var n=el('div','note');n.style.marginTop='12px';
@@ -273,7 +319,7 @@ function viewSet(app){
   var fi=document.createElement('input');fi.type='file';fi.accept='.json,application/json';fi.style.display='none';
   fi.onchange=function(){if(fi.files[0])importBackup(fi.files[0]);};ib.onclick=function(){fi.click();};
   c4.appendChild(ib);c4.appendChild(fi);app.appendChild(c4);
-  var c3=el('div','note');c3.style.margin='14px 4px';c3.textContent='共 '+S.people.length+' 人。数据只保存在这台手机上，换手机或清除网站数据前请先导出备份。农历生日若出生在闰月，按同名普通月计算。';
+  var c3=el('div','note');c3.style.margin='14px 4px';c3.textContent='共 '+S.people.length+' 人。数据主要保存在这台手机上；连接订阅码后会同时备份到云端。换手机前建议先导出备份。农历生日若出生在闰月，按同名普通月计算。';
   app.appendChild(c3);
 }
 
@@ -343,7 +389,7 @@ function esc(t){return String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').repla
 function ymd(k){return k.replace(/-/g,'');}
 function nextDay(k){var o=parseKey(k),t=new Date(Date.UTC(o.y,o.m-1,o.d+1,12));return key(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate());}
 function buildIcs(){
-  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BirthdayReminder//CN','CALSCALE:GREGORIAN','X-WR-CALNAME:生日提醒'];
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BirthdayReminder//CN','CALSCALE:GREGORIAN','X-WR-CALNAME:生日提醒','REFRESH-INTERVAL;VALUE=DURATION:PT1H','X-PUBLISHED-TTL:PT1H'];
   var stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
   var remind=S.remind.slice().sort(function(a,b){return a-b;});
   function ev(p,k,rrule,idx){
