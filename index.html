@@ -88,6 +88,14 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .catpick .chip{padding:7px 12px;font-size:14px}
 .lg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin:10px 4px 0}
 .lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;text-decoration:none;color:var(--ink);font-size:16px;min-height:50px}
+.card>.srow:last-child{border-bottom:0}
+.srow .rt{color:var(--mute)}
+.srow .ck{color:var(--acc);font-weight:700;font-size:18px}
+.srow.act{color:var(--acc);font-weight:600}
+.srow.danger{color:var(--acc)}
+.srow input{width:auto;background:none;border:0;padding:0;text-align:right;color:var(--acc);font-weight:600}
+.gf{font-size:13px;color:var(--mute);margin:8px 6px 0}
 </style>
 </head>
 <body>
@@ -276,56 +284,53 @@ function viewCal(app){
   var lg=el('div','lg');CATS.forEach(function(c){var sp=el('span');var i=document.createElement('i');i.style.background=c.c;sp.appendChild(i);sp.appendChild(document.createTextNode(c.n));lg.appendChild(sp);});app.appendChild(lg);
 }
 function viewSet(app){
-  app.appendChild(el('h1',null,'⚙️ 提醒设置'));
-  app.appendChild(el('div','sec','什么时候提醒'));
-  var card=el('div','card chips');
-  [[0,'生日当天'],[1,'提前 1 天'],[3,'提前 3 天'],[7,'提前 7 天']].forEach(function(o){
-    var on=S.remind.indexOf(o[0])>=0,b=el('button','chip'+(on?' on':''),o[1]);
-    b.onclick=function(){var i=S.remind.indexOf(o[0]);if(i>=0)S.remind.splice(i,1);else S.remind.push(o[0]);save();render();};card.appendChild(b);});
-  app.appendChild(card);
-  app.appendChild(el('div','sec','提醒时间'));
-  var tcard=el('div','card pad'),ti2=document.createElement('input');ti2.type='time';ti2.value=S.time||'09:00';
-  ti2.onchange=function(){if(!ti2.value)return;S.time=ti2.value;save();toast('提醒时间已改为 '+ti2.value);};
-  tcard.appendChild(ti2);var tn=el('div','note','所有生日统一在这个时间提醒。订阅了日历的话，等日历下次刷新后生效；已导出过的需要重新导出。');tn.style.marginTop='8px';tcard.appendChild(tn);app.appendChild(tcard);
-  app.appendChild(el('div','sec','订阅日历（推荐：改了会自动同步）'));
-  var cs=el('div','card pad'),t0=tok();
+  app.appendChild(el('h1',null,'⚙️ 设置'));
+  /* 提醒 */
+  app.appendChild(el('div','sec','提醒'));
+  var g1=el('div','card');
+  [[0,'生日当天'],[1,'1 天前'],[2,'2 天前'],[3,'3 天前'],[7,'1 周前']].forEach(function(o){
+    var on=S.remind.indexOf(o[0])>=0,b=el('button','srow');
+    b.appendChild(el('span',null,o[1]));b.appendChild(el('span','rt ck',on?'✓':''));
+    b.onclick=function(){var i=S.remind.indexOf(o[0]);if(i>=0)S.remind.splice(i,1);else S.remind.push(o[0]);S.remind.sort(function(a,c){return a-c;});save();render();};
+    g1.appendChild(b);});
+  var tr=el('div','srow');tr.appendChild(el('span',null,'提醒时间'));
+  var ti=document.createElement('input');ti.type='time';ti.value=S.time||'09:00';
+  ti.onchange=function(){if(!ti.value)return;S.time=ti.value;save();toast('提醒时间已改为 '+ti.value);};
+  tr.appendChild(ti);g1.appendChild(tr);app.appendChild(g1);
+  app.appendChild(el('div','gf','可多选，选几个就提醒几次。'));
+  /* 订阅 */
+  app.appendChild(el('div','sec','iPhone 日历订阅'));
+  var g2=el('div','card'),t0=tok();
   if(!t0){
-    cs.appendChild(el('div','note','把订阅码粘贴到下面，保存一次即可。之后新增或修改生日，iPhone 日历会自动更新，不用再导出。'));
-    var ti=document.createElement('input');ti.placeholder='粘贴订阅码';ti.style.marginTop='10px';ti.autocapitalize='off';ti.autocomplete='off';cs.appendChild(ti);
-    var tb=el('button','btn','保存订阅码');tb.style.marginTop='10px';
-    tb.onclick=async function(){var v=ti.value.trim();if(!/^[0-9a-f]{32,64}$/.test(v)){toast('订阅码格式不对');return;}
+    var r0=el('div','srow');var ti2=document.createElement('input');ti2.placeholder='粘贴订阅码';ti2.autocapitalize='off';ti2.autocomplete='off';ti2.style.textAlign='left';ti2.style.flex='1';r0.appendChild(ti2);g2.appendChild(r0);
+    var sb=el('button','srow act','连接');
+    sb.onclick=async function(){var v=ti2.value.trim();if(!/^[0-9a-f]{32,64}$/.test(v)){toast('订阅码格式不对');return;}
       try{localStorage.setItem('bday-token',v);}catch(e){toast('无法保存');return;}
       var ok=await doSync();toast(ok?'已连接并同步':'已保存，但同步失败');render();};
-    cs.appendChild(tb);
+    g2.appendChild(sb);app.appendChild(g2);
+    app.appendChild(el('div','gf','连接后，新增或修改生日会自动同步到日历。'));
   }else{
-    var url=FEED+'?t='+t0,wc='webcal://'+url.replace('https://','');
-    var a=el('a','btn','订阅到 iPhone 日历');a.href=wc;a.style.textDecoration='none';a.style.textAlign='center';cs.appendChild(a);
-    var cp=el('button','btn ghost','复制订阅链接');cp.style.marginTop='10px';
-    cp.onclick=function(){try{navigator.clipboard.writeText(wc).then(function(){toast('已复制');},function(){toast('复制失败，请长按下方链接手动复制');});}catch(e){toast('复制失败，请长按下方链接手动复制');}};cs.appendChild(cp);
-    var ro=document.createElement('input');ro.readOnly=true;ro.value=wc;ro.style.marginTop='10px';ro.style.fontSize='12px';ro.onfocus=function(){ro.select();};cs.appendChild(ro);
-    var sy=el('button','btn ghost','立即同步');sy.style.marginTop='10px';sy.onclick=async function(){var ok=await doSync();toast(ok?'已同步':'同步失败');};cs.appendChild(sy);
-    var rs=el('button','btn ghost','从云端恢复');rs.style.marginTop='10px';rs.onclick=restoreCloud;cs.appendChild(rs);
-    var st=el('div','note',syncMsg||'已连接，修改后自动同步');st.id='syncmsg';st.style.marginTop='10px';cs.appendChild(st);
-    var n2=el('div','note','点「订阅到 iPhone 日历」后，在弹出的页面点「订阅」。日历会定时刷新（通常每小时到每天一次），所以修改后可能要稍等才出现。');n2.style.marginTop='8px';cs.appendChild(n2);
-    var cl=el('button','btn danger','断开订阅码');cl.style.marginTop='10px';
-    cl.onclick=function(){if(cl.dataset.s!=='1'){cl.dataset.s='1';cl.textContent='再点一次确认断开';return;}try{localStorage.removeItem('bday-token');}catch(e){}render();};cs.appendChild(cl);
+    var wc='webcal://'+(FEED+'?t='+t0).replace('https://','');
+    var a1=el('a','srow act','订阅到 iPhone 日历');a1.href=wc;g2.appendChild(a1);
+    var c1=el('button','srow','复制订阅链接');c1.appendChild(el('span','rt','›'));
+    c1.onclick=function(){try{navigator.clipboard.writeText(wc).then(function(){toast('已复制');},function(){toast('复制失败');});}catch(e){toast('复制失败');}};g2.appendChild(c1);
+    var c2=el('button','srow','立即同步');var st=el('span','rt',syncMsg||'已连接');st.id='syncmsg';c2.appendChild(st);
+    c2.onclick=async function(){var ok=await doSync();toast(ok?'已同步':'同步失败');};g2.appendChild(c2);
+    var c3=el('button','srow','从云端恢复');c3.appendChild(el('span','rt','›'));c3.onclick=restoreCloud;g2.appendChild(c3);
+    var c4=el('button','srow danger','断开订阅');
+    c4.onclick=function(){if(c4.dataset.s!=='1'){c4.dataset.s='1';c4.textContent='再点一次确认断开';return;}try{localStorage.removeItem('bday-token');}catch(e){}render();};g2.appendChild(c4);
+    app.appendChild(g2);
+    app.appendChild(el('div','gf','日历会定时刷新，修改后可能稍等才出现。'));
   }
-  app.appendChild(cs);
-  app.appendChild(el('div','sec','一次性导出（不用订阅时）'));
-  var c2=el('div','card pad');
-  var ex=el('button','btn','导出到日历（.ics）');ex.onclick=exportIcs;c2.appendChild(ex);
-  var n=el('div','note');n.style.marginTop='12px';
-  n.textContent='点导出后在分享面板选「日历」（或点开下载的文件），选「添加全部」到 iPhone 日历，之后系统会在生日当天（和你选的提前日）自动弹出提醒。西历生日为每年重复；农历生日已按每年对应的西历日期生成未来 15 年。新增或修改生日后，请重新导出（旧的日历事件需自行删除，避免重复）。';
-  c2.appendChild(n);app.appendChild(c2);
-  app.appendChild(el('div','sec','数据备份'));
-  var c4=el('div','card pad');
-  var eb=el('button','btn ghost','导出备份（.json）');eb.onclick=exportBackup;c4.appendChild(eb);
-  var ib=el('button','btn ghost','导入备份');ib.style.marginTop='10px';
+  /* 备份 */
+  app.appendChild(el('div','sec','备份'));
+  var g3=el('div','card');
+  var b1=el('button','srow','导出备份');b1.appendChild(el('span','rt','›'));b1.onclick=exportBackup;g3.appendChild(b1);
   var fi=document.createElement('input');fi.type='file';fi.accept='.json,application/json';fi.style.display='none';
-  fi.onchange=function(){if(fi.files[0])importBackup(fi.files[0]);};ib.onclick=function(){fi.click();};
-  c4.appendChild(ib);c4.appendChild(fi);app.appendChild(c4);
-  var c3=el('div','note');c3.style.margin='14px 4px';c3.textContent='共 '+S.people.length+' 人。数据主要保存在这台手机上；连接订阅码后会同时备份到云端。换手机前建议先导出备份。农历生日若出生在闰月，按同名普通月计算。';
-  app.appendChild(c3);
+  fi.onchange=function(){if(fi.files[0])importBackup(fi.files[0]);};
+  var b2=el('button','srow','导入备份');b2.appendChild(el('span','rt','›'));b2.onclick=function(){fi.click();};g3.appendChild(b2);g3.appendChild(fi);
+  app.appendChild(g3);
+  app.appendChild(el('div','gf','共 '+S.people.length+' 人。'));
 }
 
 /* ---------- 添加 / 编辑 ---------- */
@@ -421,13 +426,6 @@ async function saveFile(name,text,mime){
   catch(e){if(e&&e.name==='AbortError')return false;}
   var url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(url);},4000);return true;
-}
-async function exportIcs(){
-  if(!S.people.length){toast('请先添加生日');return;}
-  if(!S.remind.length){toast('请至少选一个提醒时间');return;}
-  if(!lunarOK&&S.people.some(function(p){return p.cal==='l';})){toast('此浏览器无法计算农历');return;}
-  try{if(await saveFile('birthdays.ics',buildIcs(),'text/calendar'))toast('已导出，选「日历」即可添加');}
-  catch(e){toast('导出失败，请重试');}
 }
 async function exportBackup(){
   try{if(await saveFile('birthday-backup.json',JSON.stringify({people:S.people,remind:S.remind}),'application/json'))toast('备份已导出');}
