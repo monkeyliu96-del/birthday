@@ -75,6 +75,11 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .hero{border-radius:20px;padding:18px 18px 16px;color:#fff;background:linear-gradient(135deg,#e9695f,#d9534f 55%,#c2415d);margin-bottom:12px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 20px rgba(217,83,79,.25)}
 .hero .big{font-size:46px;font-weight:800;line-height:1;min-width:76px;text-align:center}
 .hero .big small{display:block;font-size:12px;font-weight:600;opacity:.85;margin-top:4px}
+.hero{cursor:pointer}.hero .gift{margin-top:8px;font-size:13px;background:rgba(255,255,255,.2);border-radius:10px;padding:6px 10px;line-height:1.4}
+.mbar{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.mbar button{flex:none;width:62px;background:none;border:0;padding:0;text-align:center}
+.mbar .mav{width:48px;height:48px;border-radius:50%;margin:0 auto 4px;display:grid;place-items:center;font-weight:700;font-size:18px;position:relative}
+.mbar .mav i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:10px;font-weight:700;background:var(--card);color:var(--ink);border-radius:99px;padding:1px 5px;box-shadow:0 0 0 1px var(--line)}
+.mbar .mn{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mbar .mav.td{box-shadow:0 0 0 2px var(--acc)}
 .hero .t{font-size:13px;opacity:.9}.hero .w{font-size:20px;font-weight:700;margin:2px 0}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
@@ -334,12 +339,23 @@ function viewList(app){
     var tx=el('div');tx.appendChild(el('div','t',f.n===0?'今天是':'下一个生日'));
     tx.appendChild(el('div','w',f.p.name+(f.n===0?' 的生日':'')));
     var l=lunarOf(o.y,o.m,o.d);
-    tx.appendChild(el('div','t',c.e+' '+c.n+' · '+o.m+'月'+o.d+'日 '+weekday(o)+(l?' · 农历'+lunarText(l):'')));h.appendChild(tx);app.appendChild(h);}
+    tx.appendChild(el('div','t',c.e+' '+c.n+' · '+o.m+'月'+o.d+'日 '+weekday(o)+(l?' · 农历'+lunarText(l):'')));
+    if(f.p.gift)tx.appendChild(el('div','gift','🎁 '+f.p.gift));h.appendChild(tx);h.onclick=function(){openSheet(f.p);};app.appendChild(h);}
   // stats
   var st=el('div','stats');
   [[all.filter(function(x){return x.n<=30;}).length,'30 天内'],[all.filter(function(x){var o=parseKey(x.k);return o.y===TY&&o.m===TM;}).length,'本月']].forEach(function(a){
     var d=el('div','stat');d.appendChild(el('b',null,String(a[0])));d.appendChild(el('span',null,a[1]));st.appendChild(d);});
   app.appendChild(st);
+  // 本月生日条
+  var mo=all.filter(function(x){var o=parseKey(x.k);return o.y===TY&&o.m===TM;}).sort(function(a,b){return a.n-b.n;});
+  if(mo.length){
+    app.appendChild(el('div','sec','本月生日 · '+TM+' 月'));
+    var mb=el('div','mbar');
+    mo.forEach(function(x){var c=catOf(x.p),o=parseKey(x.k),b=el('button');
+      var av=el('div','mav'+(x.n===0?' td':''),(x.p.name||'?').charAt(0));av.style.background=c.c+'26';av.style.color=c.c;av.appendChild(el('i',null,o.d+'日'));
+      b.appendChild(av);b.appendChild(el('div','mn',x.p.name));b.onclick=function(){openSheet(x.p);};mb.appendChild(b);});
+    app.appendChild(mb);
+  }
   // fold
   var fo=el('button','fold'+(ui.open?' open':''));fo.appendChild(el('span',null,'其他生日 · '+rest.length+' 人'));fo.appendChild(el('i',null,'›'));
   fo.onclick=function(){ui.open=!ui.open;render();};if(rest.length)app.appendChild(fo);else return;
@@ -436,8 +452,11 @@ function openSheet(p){
   var two=el('div','two'),sm=document.createElement('select'),sd=document.createElement('select');two.appendChild(sm);two.appendChild(sd);sh.appendChild(two);
   sh.appendChild(el('label',null,'出生年份（选填，用来算年龄）'));
   var yr=document.createElement('input');yr.type='number';yr.inputMode='numeric';yr.placeholder='例如：1990';yr.value=p.y||'';sh.appendChild(yr);
-  sh.appendChild(el('label',null,'备注（选填，如礼物想法）'));
+  sh.appendChild(el('label',null,'备注（选填）'));
   var note=document.createElement('input');note.maxLength=40;note.placeholder='例如：喜欢咖啡';note.value=p.note||'';sh.appendChild(note);
+  sh.appendChild(el('label',null,'🎁 礼物备忘（选填，送过什么 / 想送什么）'));
+  var gift=document.createElement('textarea');gift.maxLength=120;gift.rows=2;gift.placeholder='例如：去年送了围巾；今年想送咖啡机';gift.value=p.gift||'';
+  gift.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;resize:none';sh.appendChild(gift);
   var prev=el('div','prev');sh.appendChild(prev);
   var m0=p.m,d0=p.d;
   function fill(){
@@ -462,7 +481,7 @@ function openSheet(p){
   ok.onclick=function(){
     var nm=name.value.trim();if(!nm){toast('请输入姓名');name.focus();return;}
     var yv=parseInt(yr.value,10);if(!(yv>1800&&yv<=TY))yv='';
-    var rec={id:p.id||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),name:nm,c:st.cat,note:note.value.trim().slice(0,40),cal:st.cal,m:+sm.value,d:+sd.value,y:yv};
+    var rec={id:p.id||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),name:nm,c:st.cat,note:note.value.trim().slice(0,40),gift:gift.value.trim().slice(0,120),cal:st.cal,m:+sm.value,d:+sd.value,y:yv};
     var i=S.people.findIndex(function(x){return x.id===rec.id;});
     if(i>=0)S.people[i]=rec;else S.people.push(rec);
     save();closeSheet();render();toast('已保存');
@@ -493,7 +512,7 @@ function buildAlarms(){
       S.alerts.forEach(function(n){
         var t=new Date(o.y,o.m-1,o.d,h,mi-n).getTime();if(t<=now+30000)return;
         var same=n<=mm;
-        var tail=(p.note?'｜'+p.note:'');
+        var tail=(p.note?'｜'+p.note:'')+(p.gift?'｜🎁'+p.gift:'');
         out.push({t:Math.floor(t/1000),
           title:'🎂 '+p.name+(same?' 今天生日':' 的生日（'+alertLabel(n)+'）'),
           body:(same?'今天是'+p.name+'的生日'+(age?'（'+age+'岁）':''):o.m+'月'+o.d+'日 '+weekday(o)+' · '+personDesc(p))+tail});
