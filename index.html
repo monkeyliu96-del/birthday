@@ -105,6 +105,7 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 <body>
 <div id="app"></div>
 <nav class="tabs" id="tabs"></nav>
+<button class="acb" id="setb" aria-label="设置" style="right:60px">⚙️</button>
 <button class="acb" id="acb" aria-label="账号"></button>
 <button class="fab" id="fab" aria-label="添加生日">+</button>
 <div id="mask"><div id="sheet"></div></div>
@@ -269,10 +270,11 @@ function openAccount(){
 function render(){
   var ab=$('acb');ab.className='acb'+(SESS?' in':'');ab.textContent=SESS?((SESS.user.email||'?').charAt(0).toUpperCase()):'👤';ab.onclick=openAccount;
   var app=$('app');app.textContent='';
-  var tabs=[['list','🎂','即将'],['cal','📅','日历'],['set','⚙️','提醒']];
+  var tabs=[['list','🎂','即将'],['cal','📅','日历']];
   var tb=$('tabs');tb.textContent='';
   tabs.forEach(function(t){var b=el('button',ui.tab===t[0]?'on':'');b.appendChild(el('span',null,t[1]));b.appendChild(el('div',null,t[2]));
-    b.onclick=function(){ui.tab=t[0];render();};tb.appendChild(b);});
+    b.onclick=function(){ui.tab=t[0];ui.prev=t[0];render();};tb.appendChild(b);});
+  var gb=$('setb');gb.className='acb'+(ui.tab==='set'?' in':'');gb.onclick=function(){if(ui.tab==='set')ui.tab=ui.prev||'list';else{ui.prev=ui.tab;ui.tab='set';}render();};
   $('fab').style.display=ui.tab==='set'?'none':'block';
   if(ui.tab==='list')viewList(app);else if(ui.tab==='cal')viewCal(app);else viewSet(app);
 }
