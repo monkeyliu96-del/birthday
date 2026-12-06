@@ -206,8 +206,15 @@ async function linkAccount(){
   var j=await r.json();try{localStorage.setItem('bday-token',j.token);}catch(e){}
   return j;
 }
+var PROF={};try{PROF=JSON.parse(localStorage.getItem('bday-prof')||'{}')||{};}catch(e){}
+async function fetchProfile(){
+  try{if(!SB||!SESS)return;var r=await SB.from('kakeibo_state').select('ui:data->UI').eq('user_id',SESS.user.id).maybeSingle();
+    var u=r.data&&r.data.ui;if(!u)return;PROF={avatar:typeof u.avatar==='string'&&u.avatar.indexOf('data:image/')===0?u.avatar:'',nick:typeof u.nick==='string'?u.nick.slice(0,16):''};
+    try{localStorage.setItem('bday-prof',JSON.stringify(PROF));}catch(e){}render();}catch(e){}
+}
+function paintAv(n,big){if(SESS&&PROF.avatar){n.textContent='';n.style.backgroundImage="url('"+PROF.avatar+"')";n.style.backgroundSize='cover';n.style.backgroundPosition='center';}}
 async function afterLogin(){
-  await linkAccount();await restoreCloud(true);await doSync();render();
+  fetchProfile();await linkAccount();await restoreCloud(true);await doSync();render();
 }
 function hhmm(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
 function scheduleSync(){if(!tok())return;clearTimeout(syncT);syncT=setTimeout(doSync,1200);}
@@ -260,8 +267,8 @@ function openAccount(){
   ui.acct=true;
   var sh=$('sheet');sh.textContent='';
   var hd=el('div','shh');hd.appendChild(el('h2',null,'我的'));var dn=el('button',null,'完成');dn.onclick=closeSheet;hd.appendChild(dn);sh.appendChild(hd);
-  var ah=el('div','accH'),bg=el('div','big'+(SESS?' in':''),SESS?((SESS.user.email||'?').charAt(0).toUpperCase()):'🎂');ah.appendChild(bg);
-  var at=el('div');at.appendChild(el('b',null,SESS?(SESS.user.email||''):'登录账号'));at.appendChild(el('span',null,SESS?'已登录 · 数据自动同步到云端':'和记账 App 同一个账号，换手机也不丢'));ah.appendChild(at);sh.appendChild(ah);
+  var ah=el('div','accH'),bg=el('div','big'+(SESS?' in':''),SESS?((PROF.nick||SESS.user.email||'?').charAt(0).toUpperCase()):'🎂');paintAv(bg,1);ah.appendChild(bg);
+  var at=el('div');at.appendChild(el('b',null,SESS?(PROF.nick||SESS.user.email||''):'登录账号'));at.appendChild(el('span',null,SESS?(PROF.nick?(SESS.user.email||'')+' · ':'')+'数据自动同步到云端':'和记账 App 同一个账号，换手机也不丢'));ah.appendChild(at);sh.appendChild(ah);
   if(!SESS){
     var em=document.createElement('input');em.type='email';em.placeholder='邮箱';em.autocapitalize='off';em.autocomplete='username';em.className='fld';sh.appendChild(em);
     var pw=document.createElement('input');pw.type='password';pw.placeholder='密码';pw.autocomplete='current-password';pw.className='fld';sh.appendChild(pw);
@@ -276,14 +283,14 @@ function openAccount(){
   if(SESS){
     var so=el('button','btn danger','退出登录');so.style.marginTop='22px';
     so.onclick=async function(){if(so.dataset.s!=='1'){so.dataset.s='1';so.textContent='再点一次确认退出';return;}
-      try{await SB.auth.signOut();}catch(e){}try{localStorage.removeItem('bday-token');}catch(e){}SESS=null;toast('已退出，这台手机上的数据会保留');render();};
+      try{await SB.auth.signOut();}catch(e){}try{localStorage.removeItem('bday-token');}catch(e){}SESS=null;PROF={};try{localStorage.removeItem('bday-prof');}catch(e){}toast('已退出，这台手机上的数据会保留');render();};
     sh.appendChild(so);
   }
   $('mask').classList.add('show');
 }
 function acBtn(){
   var ab=el('button','acb'+(SESS?' in':''));ab.setAttribute('aria-label','账号与设置');
-  ab.textContent=SESS?((SESS.user.email||'?').charAt(0).toUpperCase()):'👤';ab.onclick=openAccount;return ab;
+  ab.textContent=SESS?((PROF.nick||SESS.user.email||'?').charAt(0).toUpperCase()):'👤';paintAv(ab);ab.onclick=openAccount;return ab;
 }
 function topbar(left,mid){var t=el('div','topbar');t.appendChild(left);var r=el('div');r.style.cssText='display:flex;gap:8px;align-items:center';if(mid)r.appendChild(mid);r.appendChild(acBtn());t.appendChild(r);return t;}
 function render(){
@@ -536,7 +543,7 @@ function importBackup(file){
 window.addEventListener('error',function(e){toast('出错：'+e.message);});
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
-loadLocal();render();sbBoot().then(function(){if(SESS&&!tok())afterLogin();else if(SESS)render();}).catch(function(){});if(tok())setTimeout(doSync,1500);
+loadLocal();render();sbBoot().then(function(){if(SESS&&!tok())afterLogin();else if(SESS){render();fetchProfile();}}).catch(function(){});if(tok())setTimeout(doSync,1500);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 
