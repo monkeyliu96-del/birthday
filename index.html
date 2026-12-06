@@ -180,10 +180,33 @@ function scheduleSync(){if(!tok())return;clearTimeout(syncT);syncT=setTimeout(do
 async function doSync(){
   var t=tok();if(!t)return false;
   try{
-    var r=await fetch(FEED+'?t='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({data:{people:S.people,remind:S.remind,time:S.time},ics:buildIcs()})});
+    var r=await fetch(FEED+'?t='+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({data:{people:S.people,remind:S.remind,time:S.time},ics:buildIcs(),alarms:buildAlarms()})});
     if(!r.ok)throw new Error(String(r.status));
     syncMsg='已同步 '+hhmm();var e=$('syncmsg');if(e)e.textContent=syncMsg;return true;
   }catch(e){syncMsg='同步失败（'+(e&&e.message||'网络')+'），下次修改时会重试';var x=$('syncmsg');if(x)x.textContent=syncMsg;return false;}
+}
+function isStandalone(){return window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);}
+function u8(b64){var p='='.repeat((4-b64.length%4)%4),r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+async function enablePush(){
+  if(!tok()){toast('请先在下方连接订阅码');return;}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('请从主屏幕图标打开 App（Safari 里不支持通知）');return;}
+  if(!isStandalone()){toast('请先添加到主屏幕，再从主屏幕图标打开');return;}
+  try{
+    var perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('通知被拒绝，请到 iPhone 设置 → 通知 → 生日提醒 里开启');return;}
+    var reg=await navigator.serviceWorker.ready;
+    var key=(await (await fetch(FEED+'?action=vapid')).text()).trim();
+    var sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
+    var r=await fetch(FEED+'?t='+encodeURIComponent(tok())+'&action=sub',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({sub:sub.toJSON()})});
+    if(!r.ok)throw new Error(String(r.status));
+    await doSync();toast('通知已开启');render();
+  }catch(e){toast('开启失败：'+(e&&e.message||'未知错误'));}
+}
+async function testPush(){
+  try{var r=await fetch(FEED+'?t='+encodeURIComponent(tok())+'&action=test',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}'});
+    var m=await r.text();toast(r.ok?'已发送，几秒内会收到':(r.status===409||r.status===410?'还没开启通知，请先点「开启通知」':'发送失败：'+m));}
+  catch(e){toast('发送失败：'+(e&&e.message||'网络'));}
 }
 async function restoreCloud(){
   var t=tok();if(!t)return;
@@ -298,8 +321,15 @@ function viewSet(app){
   ti.onchange=function(){if(!ti.value)return;S.time=ti.value;save();toast('提醒时间已改为 '+ti.value);};
   tr.appendChild(ti);g1.appendChild(tr);app.appendChild(g1);
   app.appendChild(el('div','gf','可多选，选几个就提醒几次。'));
+  /* 通知 */
+  app.appendChild(el('div','sec','通知'));
+  var gn=el('div','card'),pOn=(window.Notification&&Notification.permission==='granted'&&!!tok());
+  var n1=el('button','srow'+(pOn?'':' act'),pOn?'重新开启通知':'开启通知');n1.appendChild(el('span','rt ck',pOn?'✓':''));n1.onclick=enablePush;gn.appendChild(n1);
+  var n2=el('button','srow','发送测试通知');n2.appendChild(el('span','rt','›'));n2.onclick=testPush;gn.appendChild(n2);
+  app.appendChild(gn);
+  app.appendChild(el('div','gf',isStandalone()?'到点会由 App 直接弹出通知。':'需要先添加到主屏幕，并从主屏幕图标打开。'));
   /* 订阅 */
-  app.appendChild(el('div','sec','iPhone 日历订阅'));
+  app.appendChild(el('div','sec','云端同步与日历'));
   var g2=el('div','card'),t0=tok();
   if(!t0){
     var r0=el('div','srow');var ti2=document.createElement('input');ti2.placeholder='粘贴订阅码';ti2.autocapitalize='off';ti2.autocomplete='off';ti2.style.textAlign='left';ti2.style.flex='1';r0.appendChild(ti2);g2.appendChild(r0);
@@ -320,7 +350,7 @@ function viewSet(app){
     var c4=el('button','srow danger','断开订阅');
     c4.onclick=function(){if(c4.dataset.s!=='1'){c4.dataset.s='1';c4.textContent='再点一次确认断开';return;}try{localStorage.removeItem('bday-token');}catch(e){}render();};g2.appendChild(c4);
     app.appendChild(g2);
-    app.appendChild(el('div','gf','日历会定时刷新，修改后可能稍等才出现。'));
+    app.appendChild(el('div','gf','订阅的日历只显示生日，不会弹提醒；提醒由上面的通知负责。'));
   }
   /* 备份 */
   app.appendChild(el('div','sec','备份'));
@@ -400,6 +430,21 @@ function ymd(k){return k.replace(/-/g,'');}
 function nextDay(k){var o=parseKey(k),t=new Date(Date.UTC(o.y,o.m-1,o.d+1,12));return key(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate());}
 function timeMin(){var a=String(S.time||'09:00').split(':');return (+a[0]||0)*60+(+a[1]||0);}
 function trig(n){var m=n*1440-timeMin();return m>0?'-PT'+m+'M':m<0?'PT'+(-m)+'M':'PT0S';}
+function buildAlarms(){
+  var out=[],now=Date.now(),mm=timeMin(),h=Math.floor(mm/60),mi=mm%60;
+  S.people.forEach(function(p){
+    for(var Y=TY;Y<=TY+2;Y++){occurrences(p,Y).forEach(function(k){
+      var o=parseKey(k),age=ageAt(p,k);
+      S.remind.forEach(function(n){
+        var t=new Date(o.y,o.m-1,o.d-n,h,mi).getTime();if(t<=now+30000)return;
+        var tail=(p.note?'｜'+p.note:'');
+        out.push({t:Math.floor(t/1000),
+          title:'🎂 '+p.name+(n===0?' 今天生日':' 的生日还有 '+n+' 天'),
+          body:(n===0?'今天是'+p.name+'的生日'+(age?'（'+age+'岁）':''):o.m+'月'+o.d+'日 '+weekday(o)+' · '+personDesc(p))+tail});
+      });});}
+  });
+  out.sort(function(a,b){return a.t-b.t;});return out.slice(0,600);
+}
 function buildIcs(){
   var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BirthdayReminder//CN','CALSCALE:GREGORIAN','X-WR-CALNAME:生日提醒','REFRESH-INTERVAL;VALUE=DURATION:PT1H','X-PUBLISHED-TTL:PT1H'];
   var stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
@@ -442,7 +487,7 @@ function importBackup(file){
 window.addEventListener('error',function(e){toast('出错：'+e.message);});
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
-loadLocal();render();
+loadLocal();render();if(tok())setTimeout(doSync,1500);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 
