@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>生日提醒</title>
+<title>Todo List</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="生日提醒">
+<meta name="apple-mobile-web-app-title" content="Todo List">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#d9534f">
 <style>
@@ -111,6 +111,10 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .shh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.shh h2{margin:0}
 .shh button{background:none;border:0;color:var(--acc);font-weight:600;font-size:16px;padding:6px 0 6px 12px}
 .fld{margin-bottom:10px;padding:13px 14px;border-radius:12px}
+.dt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dt input{min-width:0;width:100%;max-width:100%;-webkit-appearance:none;appearance:none;height:46px;display:block;text-align:left;line-height:1.2;padding:0 12px}
+.dt input::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+.tnote{font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}.trow:last-child{border-bottom:0}
 .chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--mute);background:none;flex:none;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff;padding:0}
 .chk.on{background:var(--ok);border-color:var(--ok)}
@@ -248,7 +252,7 @@ async function enablePush(){
   if(!isStandalone()){toast('请先添加到主屏幕，再从主屏幕图标打开');return;}
   try{
     var perm=await Notification.requestPermission();
-    if(perm!=='granted'){toast('通知被拒绝，请到 iPhone 设置 → 通知 → 生日提醒 里开启');return;}
+    if(perm!=='granted'){toast('通知被拒绝，请到 iPhone 设置 → 通知 → Todo List 里开启');return;}
     var reg=await navigator.serviceWorker.ready;
     var key=(await (await fetch(FEED+'?action=vapid')).text()).trim();
     var sub=await reg.pushManager.getSubscription();
@@ -320,7 +324,7 @@ function todoRow(t){
   var sub=el('div','tsub'),c=tcat(t),tg=el('span','tag',c.e+' '+c.n);tg.style.background=c.c+'22';tg.style.color=c.c;sub.appendChild(tg);
   if(t.pri){var pr=el('span','pr','❗'+PRI[t.pri][0]);pr.style.color=PRI[t.pri][1];sub.appendChild(pr);}
   if(t.due){var dt=el('span',(!t.done&&t.due<TODAY)?'od':null,'📅 '+dueText(t));sub.appendChild(dt);}
-  m.appendChild(sub);m.onclick=function(){openTodo(t);};b.appendChild(ck);b.appendChild(m);return b;
+  m.appendChild(sub);if(t.note)m.appendChild(el('div','tnote','📝 '+t.note));m.onclick=function(){openTodo(t);};b.appendChild(ck);b.appendChild(m);return b;
 }
 function viewTodo(app){
   app.appendChild(topbar(el('h1',null,'待办')));
@@ -356,12 +360,16 @@ function openTodo(t){
   function dc(){cp.textContent='';TCATS.forEach(function(c){var b=el('button','chip'+(st.c===c.k?' on':''),c.e+' '+c.n);b.type='button';b.onclick=function(){st.c=c.k;dc();};cp.appendChild(b);});}dc();
   sh.appendChild(el('label',null,'优先级'));var sg=el('div','seg');sh.appendChild(sg);
   function dp(){sg.textContent='';PRI.forEach(function(p,i){var b=el('button',st.pri===i?'on':'',p[0]);b.type='button';if(st.pri===i)b.style.background=p[1];b.onclick=function(){st.pri=i;dp();};sg.appendChild(b);});}dp();
-  sh.appendChild(el('label',null,'到期日期（选填）'));var di=document.createElement('input');di.type='date';di.value=t.due||'';sh.appendChild(di);
-  sh.appendChild(el('label',null,'时间（选填，到点推送通知）'));var tm=document.createElement('input');tm.type='time';tm.value=t.tm||'';sh.appendChild(tm);
+  sh.appendChild(el('label',null,'备注（选填）'));
+  var nt=document.createElement('textarea');nt.maxLength=300;nt.rows=3;nt.placeholder='补充说明、地点、链接等';nt.value=t.note||'';
+  nt.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;resize:none';sh.appendChild(nt);
+  sh.appendChild(el('label',null,'到期日期 / 时间（选填，到点推送通知）'));
+  var dtw=el('div','dt'),di=document.createElement('input');di.type='date';di.value=t.due||'';
+  var tm=document.createElement('input');tm.type='time';tm.value=t.tm||'';dtw.appendChild(di);dtw.appendChild(tm);sh.appendChild(dtw);
   sh.appendChild(el('div','gf','设了日期就会推送通知：有时间就在那一刻，没填时间就在「当天时间」（'+(S.time||'09:00')+'）。需要先登录并开启通知。'));
   var ok=el('button','btn','保存');ok.style.marginTop='16px';ok.type='button';
   ok.onclick=function(){var v=ti.value.trim();if(!v){toast('请输入内容');ti.focus();return;}
-    var rec={id:t.id||newId(),title:v.slice(0,100),c:st.c,pri:st.pri,due:di.value||'',tm:di.value?(tm.value||''):'',done:!!t.done,at:t.at||Date.now(),dn:t.dn||0};
+    var rec={id:t.id||newId(),title:v.slice(0,100),c:st.c,pri:st.pri,due:di.value||'',tm:di.value?(tm.value||''):'',note:nt.value.trim().slice(0,300),done:!!t.done,at:t.at||Date.now(),dn:t.dn||0};
     var i=S.todos.findIndex(function(x){return x.id===rec.id;});if(i>=0)S.todos[i]=rec;else S.todos.push(rec);
     save();closeSheet();render();toast('已保存');};
   sh.appendChild(ok);
@@ -402,7 +410,7 @@ function personRow(p,k,showDays){
   b.appendChild(r);b.onclick=function(){openSheet(p);};return b;
 }
 function viewList(app){
-  app.appendChild(topbar(el('h1',null,'生日提醒')));
+  app.appendChild(topbar(el('h1',null,'生日')));
   if(!lunarOK)app.appendChild(el('div','note','当前浏览器不支持农历计算，农历生日将无法显示。'));
   if(!S.people.length){var c=el('div','card empty');c.appendChild(el('div',null,'还没有生日'));
     c.appendChild(el('div','note','点右下角 + 添加，可选农历或西历，还能分到亲人 / 朋友 / 同事'));app.appendChild(c);return;}
@@ -598,7 +606,7 @@ function buildAlarms(){
   S.todos.forEach(function(t){
     if(t.done||!t.due)return;var o=parseKey(t.due),a=(t.tm||S.time||'09:00').split(':');
     var at=new Date(o.y,o.m-1,o.d,+a[0]||0,+a[1]||0).getTime();if(at<=now+30000)return;
-    out.push({t:Math.floor(at/1000),title:'✅ '+t.title,body:tcat(t).n+(t.pri?' · '+PRI[t.pri][0]:'')+' · '+dueText(t)});
+    out.push({t:Math.floor(at/1000),title:'✅ '+t.title,body:tcat(t).n+(t.pri?' · '+PRI[t.pri][0]:'')+' · '+dueText(t)+(t.note?'｜'+t.note.slice(0,80):'')});
   });
   out.sort(function(a,b){return a.t-b.t;});return out.slice(0,600);
 }
