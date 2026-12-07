@@ -514,7 +514,7 @@ function viewSet(app){
     var g4=el('div','card');
     var wc='webcal://'+(FEED+'?t='+t0).replace('https://','');
     var a1=row('📅','订阅到 iPhone 日历',el('span','rt','›'),'a');a1.href=wc;g4.appendChild(a1);app.appendChild(g4);
-    app.appendChild(el('div','gf','日历里只显示生日，不弹提醒；更新有延迟，由 iPhone 决定。'));
+    app.appendChild(el('div','gf','日历里会显示生日和带日期的待办（不弹提醒，提醒由通知负责）；更新有延迟，由 iPhone 决定。'));
   }else app.appendChild(el('div','gf','登录账号（右上角）后，数据才会同步到云端，通知和日历订阅才能使用。'));
 }
 
@@ -627,6 +627,17 @@ function buildIcs(){
   S.people.forEach(function(p){
     if(p.cal==='s'&&!(p.m===2&&p.d===29)){ev(p,occurrences(p,TY)[0],true,'r');}
     else{for(var Y=TY;Y<TY+15;Y++){occurrences(p,Y).forEach(function(k,i){ev(p,k,false,Y+'-'+i);});}}
+  });
+  S.todos.forEach(function(t){
+    if(t.done||!t.due)return;var o=parseKey(t.due),c=tcat(t);
+    L.push('BEGIN:VEVENT','UID:todo-'+t.id+'@birthday-reminder','DTSTAMP:'+stamp);
+    if(t.tm){var h=t.tm.split(':'),st=new Date(o.y,o.m-1,o.d,+h[0]||0,+h[1]||0),en=new Date(st.getTime()+3600000);
+      var f=function(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';};
+      L.push('DTSTART:'+f(st),'DTEND:'+f(en));}
+    else L.push('DTSTART;VALUE=DATE:'+ymd(t.due),'DTEND;VALUE=DATE:'+ymd(nextDay(t.due)));
+    L.push('SUMMARY:'+esc('✅ '+t.title));
+    L.push('DESCRIPTION:'+esc(c.n+(t.pri?'｜'+PRI[t.pri][0]:'')+(t.note?'｜'+t.note:'')));
+    L.push('TRANSP:TRANSPARENT','END:VEVENT');
   });
   L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
 }
